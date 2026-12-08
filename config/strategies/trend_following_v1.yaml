@@ -1,0 +1,7 @@
+fast_ema: 9
+medium_ema: 21
+slow_ema: 50
+rsi_period: 14
+adx_period: 14
+minimum_adx: 18
+minimum_confidence: 0.70

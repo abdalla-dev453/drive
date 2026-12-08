@@ -1,0 +1,8 @@
+title = "Deriv AI bot secret scanning rules"
+
+[[rules]]
+id = "deriv-api-token-assignment"
+description = "Non-empty Deriv API token assignment"
+regex = '''(?m)^[ \t]*DERIV_API_TOKEN[ \t]*=[ \t]*["']?([^"' \t\r\n#]+)'''
+secretGroup = 1
+keywords = ["DERIV_API_TOKEN"]

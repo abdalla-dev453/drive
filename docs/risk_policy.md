@@ -1,0 +1,5 @@
+# Risk policy
+
+The defaults are intentionally conservative and configurable: 0.5% balance stake cap, 2% daily loss, 5% weekly loss, 10% peak-equity drawdown, minimum balance 10, minimum stake 0.35, maximum stake 2.00, and one concurrent position. Risk sizing is `balance * max_risk_per_trade`, then bounded by the configured stake range; failed checks return zero stake. Signal acceptance additionally requires an enabled symbol, fresh valid data, healthy API, no kill switch or pause, allowed regime, and minimum confidence.
+
+When `NEWS_CALENDAR_URL` is configured, the runner refreshes a provider-neutral JSON calendar and blocks high-impact events for configured currencies during the before/after blackout. Without a recent successful provider response, news state is `UNAVAILABLE`; LIVE risk checks reject it. The PAPER simulation may continue while news is unavailable, so its record must be interpreted accordingly. Data gaps and repeated API failures activate the persistent kill switch. LIVE promotion remains disabled until account reconciliation, automated promotion evidence, and external verification are complete.
