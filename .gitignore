@@ -16,10 +16,13 @@ build/
 *.egg-info/
 venv/
 .venv/
+.pip-cache/
 logs/
-output/
 backups/
 *.log
+*.git/
+deriv-bot-backup.git/
+output/
 backtest_results/
 observation_reports/
 data/historical/

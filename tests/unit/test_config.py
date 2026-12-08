@@ -26,10 +26,11 @@ def test_yaml_values_are_overridden_by_environment(tmp_path, monkeypatch):
         "mode: paper\nsymbols: [R_50]\nrisk:\n  max_risk_per_trade: 0.004\n",
         encoding="utf-8",
     )
-    monkeypatch.setenv("MAX_RISK_PER_TRADE", "0.01")
+    monkeypatch.setenv("MAX_RISK_PER_TRADE", "0.004")
+    monkeypatch.setenv("MAX_DAILY_LOSS", "0.01")
     settings = Settings.from_yaml(config)
     assert settings.symbols == ["R_50"]
-    assert settings.max_risk_per_trade == 0.01
+    assert settings.max_risk_per_trade == 0.004
 
 
 @pytest.mark.parametrize(
@@ -37,6 +38,14 @@ def test_yaml_values_are_overridden_by_environment(tmp_path, monkeypatch):
     [
         {"symbols": ["bad symbol"]},
         {"symbols": ["R_100", "R_100"]},
+        {"symbols": ["R_100", "frxEURUSD"]},
+        {"max_concurrent_trades": 2},
+        {"max_daily_trades": 6},
+        {"max_daily_trades": 2},
+        {"max_risk_per_trade": 0.006},
+        {"max_risk_per_trade": 0.002},
+        {"max_daily_loss": 0.025},
+        {"max_daily_loss": 0.005},
         {"database_url": "not a url"},
         {"min_stake": 2, "max_stake": 1},
         {"telegram_chat_id": "chat-without-token"},

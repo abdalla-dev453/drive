@@ -34,13 +34,13 @@ class Settings(BaseSettings):
     live_confirmation_phrase: str = "I_ACKNOWLEDGE_REAL_MONEY_RISK"
     symbols: list[str] = Field(default_factory=lambda: ["R_100"])
     timeframe_seconds: int = Field(default=300, ge=60, le=86400)
-    max_risk_per_trade: float = Field(default=0.005, gt=0, le=0.02)
-    max_daily_loss: float = Field(default=0.02, gt=0, le=0.10)
+    max_risk_per_trade: float = Field(default=0.005, ge=0.0025, le=0.005)
+    max_daily_loss: float = Field(default=0.01, ge=0.01, le=0.02)
     max_weekly_loss: float = Field(default=0.05, gt=0, le=0.20)
     max_drawdown: float = Field(default=0.10, gt=0, le=0.50)
     min_balance: float = Field(default=10, ge=0)
-    max_concurrent_trades: int = Field(default=1, ge=1)
-    max_daily_trades: int = Field(default=20, ge=1)
+    max_concurrent_trades: int = Field(default=1, ge=1, le=1)
+    max_daily_trades: int = Field(default=3, ge=3, le=5)
     max_consecutive_losses: int = Field(default=3, ge=1)
     min_stake: float = Field(default=0.35, gt=0)
     max_stake: float = Field(default=2.0, gt=0)
@@ -96,6 +96,8 @@ class Settings(BaseSettings):
     def validate_symbols(cls, value: list[str]) -> list[str]:
         if not value:
             raise ValueError("symbols must contain at least one Deriv symbol")
+        if len(value) != 1:
+            raise ValueError("PAPER observation allows exactly one configured symbol")
         if len({symbol.upper() for symbol in value}) != len(value):
             raise ValueError("symbols must not contain duplicates")
         if any(not re.fullmatch(r"[A-Za-z0-9_]{1,32}", symbol) for symbol in value):

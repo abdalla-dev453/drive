@@ -161,8 +161,8 @@ async def _run_controlled_case(
         news_calendar_url="https://calendar.invalid/test",
         news_blackout_minutes=30,
         min_confidence=0.70,
-        max_risk_per_trade=0.01,
-        max_daily_trades=1,
+        max_risk_per_trade=0.005,
+        max_daily_trades=3,
         starting_paper_balance=100,
         dashboard_api_key=SecretStr("integration-key"),
     )

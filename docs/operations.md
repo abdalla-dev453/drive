@@ -7,6 +7,11 @@
    `.env`; the public feed needs no Deriv token.
 3. Review `config/risk_limits.yaml`, PAPER payout/cost assumptions, database path, and at least 1 GiB
    free disk space.
+   Version 1 observation defaults to one symbol (`R_100`) on one 5-minute timeframe, one open
+   position, at most three entries per UTC day, 0.5% risk per trade, and a 1% daily loss stop.
+   The settings validator bounds these controls to one symbol, 3–5 daily trades, 0.25%–0.5% risk,
+   and a 1%–2% daily loss limit. A final validation report must cover at least seven continuous days;
+   shorter runs are exploratory only.
 4. Confirm the last restart left no unexplained open PAPER positions or pending data-gap reviews.
 5. Set a unique `DASHBOARD_API_KEY`, then start `python app.py dashboard` or the headless
    `python app.py paper` worker.
