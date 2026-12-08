@@ -88,7 +88,18 @@ async def run_paper(settings, store: Store, stop: asyncio.Event) -> None:
         alert_tasks.add(task)
         task.add_done_callback(alert_tasks.discard)
 
+    def record_data_quality_incident(reason: str, symbol: str | None = None) -> None:
+        payload = {"reason": reason, "at": datetime.now(UTC).isoformat()}
+        store.add_record(
+            "data_quality_events",
+            payload,
+            symbol=symbol,
+            status="WARNING",
+        )
+        store.audit("DATA_QUALITY_INCIDENT", symbol or "market-data", payload)
+
     def record_breaker(reason: str, symbol: str | None = None) -> None:
+        record_data_quality_incident(reason, symbol)
         event = {
             "reason": reason,
             "triggered_at": breaker.triggered_at.isoformat() if breaker.triggered_at else None,
@@ -150,12 +161,15 @@ async def run_paper(settings, store: Store, stop: asyncio.Event) -> None:
                     try:
                         message = json.loads(raw)
                     except (json.JSONDecodeError, TypeError):
+                        record_data_quality_incident("malformed websocket JSON")
                         logger.warning("Skipped malformed Deriv WebSocket message")
                         continue
                     if not isinstance(message, dict):
+                        record_data_quality_incident("websocket message was not an object")
                         logger.warning("Skipped non-object Deriv WebSocket message")
                         continue
                     if "error" in message:
+                        record_data_quality_incident("Deriv API error response")
                         error_count = int(store.get_control("api_error_count", "0")) + 1
                         store.set_control("api_error_count", str(error_count))
                         was_active = breaker.active
@@ -184,6 +198,9 @@ async def run_paper(settings, store: Store, stop: asyncio.Event) -> None:
                                     "volume": 0.0,
                                 }
                             except (KeyError, TypeError, ValueError):
+                                record_data_quality_incident(
+                                    "malformed historical candle", history_symbol
+                                )
                                 logger.warning(
                                     "Skipped malformed historical candle for %s", history_symbol
                                 )
@@ -203,15 +220,18 @@ async def run_paper(settings, store: Store, stop: asyncio.Event) -> None:
                     try:
                         tick_epoch, quote = int(tick["epoch"]), float(tick["quote"])
                     except (KeyError, TypeError, ValueError):
+                        record_data_quality_incident("malformed tick payload", symbol)
                         logger.warning("Skipped malformed Deriv tick for %s", symbol)
                         continue
                     if tick_epoch < 0 or quote <= 0 or not math.isfinite(quote):
+                        record_data_quality_incident("invalid tick values", symbol)
                         logger.warning("Skipped invalid Deriv tick for %s", symbol)
                         continue
                     builder = builders[symbol]
                     if tick_epoch < builder.last_tick or (
                         tick_epoch == builder.last_tick and quote == builder.last_price
                     ):
+                        record_data_quality_incident("duplicate or out-of-order tick", symbol)
                         logger.info("Skipped duplicate or out-of-order Deriv tick for %s", symbol)
                         continue
                     store.add_record(
@@ -240,6 +260,7 @@ async def run_paper(settings, store: Store, stop: asyncio.Event) -> None:
                     persisted_gap = store.save_candle(symbol, timeframe, candle)
                     data_gap = builders[symbol].gap_detected or persisted_gap
                     if data_gap:
+                        record_data_quality_incident("market data candle gap", symbol)
                         trip_breaker("market data gap", symbol)
                         reviewed = store.mark_paper_review(
                             symbol, "data gap overlapped simulated contract; worst-case loss booked"
@@ -390,6 +411,12 @@ async def run_paper(settings, store: Store, stop: asyncio.Event) -> None:
                                 currency="",
                                 duration=1,
                                 duration_unit="m",
+                                simulation_assumptions={
+                                    "model": "next completed candle close",
+                                    "expiry_seconds": settings.timeframe_seconds,
+                                    "payout_fraction": settings.paper_payout_fraction,
+                                    "cost_fraction": settings.paper_cost_fraction,
+                                },
                             )
                             store.audit(
                                 "PAPER_TRADE_OPENED",
@@ -442,6 +469,7 @@ async def run_paper(settings, store: Store, stop: asyncio.Event) -> None:
             KeyError,
         ) as exc:
             logger.warning("Market data loop recovered after %s", type(exc).__name__)
+            record_data_quality_incident(f"API error: market data connection {type(exc).__name__}")
             if not disconnected:
                 queue_alert(
                     f"Market data disconnected: {type(exc).__name__}",

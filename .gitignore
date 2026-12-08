@@ -21,4 +21,6 @@ output/
 backups/
 *.log
 backtest_results/
+observation_reports/
+data/historical/
 .DS_Store

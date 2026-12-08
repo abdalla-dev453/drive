@@ -77,5 +77,17 @@ def test_open_paper_trade_survives_store_restart_and_settles_once(tmp_path):
     restarted = Store(url)
     assert restarted.open_paper_trades("R_100")[0]["intent_id"] == result["intent_id"]
     settled = restarted.settle_due_paper("R_100", 660, 99.0)
-    assert settled == [{"intent_id": result["intent_id"], "profit_loss": pytest.approx(0.3999), "won": True}]
+    assert settled == [
+        {
+            "intent_id": result["intent_id"],
+            "profit_loss": pytest.approx(0.3999),
+            "gross_profit": pytest.approx(0.4),
+            "cost": pytest.approx(0.0001),
+            "won": True,
+            "entry_price": 100.0,
+            "exit_price": 99.0,
+            "payout_fraction": 0.8,
+            "cost_fraction": 0.0002,
+        }
+    ]
     assert restarted.settle_due_paper("R_100", 660, 99.0) == []

@@ -15,6 +15,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
 
+def public_database_url() -> str:
+    """Resolve the local DB for public-data tools without reading .env credentials."""
+    return os.environ.get("DATABASE_URL", "sqlite:///./deriv_ai_bot.db")
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

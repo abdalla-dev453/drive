@@ -197,6 +197,15 @@ async def test_mocked_paper_runner_ingests_settles_and_updates_api(
     assert trade["mode"] == "PAPER"
     assert trade["direction"] == direction
     assert trade["status"] == "SETTLED"
+    risk_context = json.loads(trade["risk_check_json"])
+    assert risk_context["signal_reasons"]
+    assert risk_context["simulation_assumptions"]["payout_fraction"] == settings.paper_payout_fraction
+    assert risk_context["simulation_assumptions"]["expiry_seconds"] == settings.timeframe_seconds
+    close_event = next(
+        row for row in store.audit_records() if row["type"] == "PAPER_TRADE_SETTLED"
+    )
+    assert close_event["details"]["entry_price"] == trade["entry_price"]
+    assert close_event["details"]["exit_price"] == trade["exit_price"]
     assert (trade["profit_loss"] > 0) is expected_won
     assert trade["contract_id"] is None  # explicitly simulated; no Deriv contract was bought.
     assert store.get_control("status") == "STOPPED"

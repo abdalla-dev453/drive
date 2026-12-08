@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
+from .health import health_snapshot
 from .runner import run_paper
 
 
@@ -91,6 +92,16 @@ def create_api(
             "last_market_tick_epoch": int(last_tick) if last_tick.isdigit() else None,
         }
 
+    @app.get("/health")
+    def health():
+        return health_snapshot(
+            store,
+            database_url=settings.database_url,
+            symbols=settings.symbols,
+            timeframe_seconds=settings.timeframe_seconds,
+            stale_after_seconds=settings.stale_data_seconds,
+        )
+
     @app.get("/trades")
     def trades():
         return store.trades()
@@ -122,6 +133,10 @@ def create_api(
     @app.get("/circuit-breakers")
     def circuit_breakers():
         return store.records("circuit_breaker_events")
+
+    @app.get("/data-quality")
+    def data_quality():
+        return store.records("data_quality_events")
 
     @app.get("/performance")
     def performance():

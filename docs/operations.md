@@ -2,17 +2,27 @@
 
 ## Startup
 
-1. Confirm system clock and network are healthy.
-2. Check `.env` has the intended app id and safe PAPER mode; do not display or copy token values.
-3. Review `config/risk_limits.yaml` and confirm the SQLite database location has adequate disk space.
-4. Start `python app.py dashboard` after setting a unique API key; this launches the PAPER worker and local API together.
-5. Confirm tick/candle ingestion and calendar status through the API. Start the headless worker with `python app.py paper` when no dashboard is needed.
+1. Confirm the system clock is synchronized and the public Deriv WebSocket is reachable.
+2. Confirm `BOT_MODE=paper`, the expected symbols/timeframe, and the kill-switch state. Do not print
+   `.env`; the public feed needs no Deriv token.
+3. Review `config/risk_limits.yaml`, PAPER payout/cost assumptions, database path, and at least 1 GiB
+   free disk space.
+4. Confirm the last restart left no unexplained open PAPER positions or pending data-gap reviews.
+5. Set a unique `DASHBOARD_API_KEY`, then start `python app.py dashboard` or the headless
+   `python app.py paper` worker.
+6. Query `/health` and `/status`. Do not start observation if database, WebSocket, tick freshness,
+   or candle completeness reports `FAIL`.
 
 ## Daily monitoring
 
 - Confirm `/status` reports `PAPER`, expected connection health and a recent tick timestamp.
+- Check `/health` for database connectivity, tick freshness, candle completeness, recent API error
+  rate, alert delivery state, disk space, and process memory. The `/health` dashboard check is
+  in-process; a separate monitor must probe the bound HTTP endpoint to verify external availability.
 - Review `/risk-events`, `/circuit-breakers`, `/trades` and `/audit` before resuming after any
   restart or kill-switch event.
+- Review `/data-quality` and generate a UTC daily report with
+  `python scripts/paper_report.py --day YYYY-MM-DD`.
 - Review calendar availability; PAPER can continue with news `UNAVAILABLE`, which must be recorded
   when interpreting simulation output.
 - Confirm the SQLite file is writable and that the configured backup process completed.
@@ -23,9 +33,16 @@
 The configured stale-data threshold defaults to 90 seconds; repeated market-data/API failures trip
 the circuit breaker at five failures. Risk defaults are in `config/risk_limits.yaml`. These are
 application defaults, not externally monitored service-level objectives. Version 1 does not rotate
-or prune its database records and does not configure file logging; retain supervisor output and
-database backups according to an operator-owned retention policy. Do not assume Telegram delivery
-or the dashboard API is an independent monitoring channel.
+or prune its database records. `/health` warns at one market API error per minute, at less than 1 GiB
+free disk, and at 80% system memory use; it marks disk critical below 250 MiB and memory critical at
+90%. Set an external scheduler/monitor to poll `/health` at least once per minute, notify an operator
+on `WARN`, and stop observation on `FAIL`/`CRITICAL`. Health data is not an independent monitor; use
+the process supervisor for restart alerts and HTTP availability probes. Telegram is best effort.
+
+Application file logging is not configured by default. Capture stdout/stderr through a supervisor
+with a 30-day retention policy; do not retain token-bearing old Git bundles in ordinary cloud-sync
+folders. Database backup retention and access control are operator-owned; verify backups by restoring
+to a separate test database.
 
 ## Security checklist
 
@@ -45,3 +62,12 @@ Use the authenticated kill control to pause new entries and preserve active PAPE
 ## Recovery limits
 
 The market-data loop restores its subscriptions and reseeds candle history after reconnect. Deriv account reconciliation is still incomplete; LIVE remains disabled. Restarting resumes PAPER capture and uses the local database for account/risk state.
+
+## Shutdown and rollback
+
+Use Ctrl+C or the authenticated `/controls/stop` action, then confirm `/status` reports `STOPPED` and
+the worker has exited. A restart reuses the SQLite database and idempotency keys; review open
+positions, data-quality incidents, and risk events before resuming. For an application rollback,
+stop the process, preserve a database backup, check out the previously reviewed commit, and run the
+unit/integration suite before restarting. Do not restore an old Git bundle into an active remote;
+pre-rewrite bundles contain the revoked credential and are recovery-only secret material.

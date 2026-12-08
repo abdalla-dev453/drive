@@ -29,6 +29,7 @@ class OrderManager:
         currency: str,
         duration: int,
         duration_unit: str,
+        simulation_assumptions: dict | None = None,
         live_enabled: bool = False,
         confirmation_phrase: str = "",
         expected_phrase: str = "",
@@ -94,7 +95,14 @@ class OrderManager:
                     market_regime=signal.market_regime,
                     news_state=signal.news_state,
                     risk_check_json=json.dumps(
-                        {"approved": risk.approved, "reasons": risk.reasons}
+                        {
+                            "approved": risk.approved,
+                            "reasons": risk.reasons,
+                            "signal_reasons": signal.entry_reason,
+                            "signal_blocking_reasons": signal.blocking_reasons,
+                            "signal_confidence": signal.confidence,
+                            "simulation_assumptions": simulation_assumptions or {},
+                        }
                     ),
                     indicator_snapshot=json.dumps(snapshot, default=str),
                 )
@@ -104,6 +112,7 @@ class OrderManager:
                     "direction": signal.direction.value,
                     "entry_price": entry_price,
                     "expiry_epoch": epoch + interval,
+                    "simulation_assumptions": simulation_assumptions or {},
                 }
                 self.store.finalize_intent(intent.intent_id, "PAPER", result)
                 return {"intent_id": intent.intent_id, **result}

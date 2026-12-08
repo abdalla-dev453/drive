@@ -16,6 +16,10 @@ def test_write_controls_require_auth_and_persist(tmp_path):
         transport = ASGITransport(app=create_api(settings, store, run_worker=False))
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             assert (await client.get("/status")).status_code == 200
+            health = await client.get("/health")
+            assert health.status_code == 200
+            assert health.json()["mode"] == "PAPER"
+            assert "database" in health.json()["checks"]
             assert (await client.post("/controls/pause")).status_code == 401
             response = await client.post("/controls/pause", headers={"X-API-Key": "test-key"})
             assert response.status_code == 200

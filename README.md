@@ -43,24 +43,34 @@ The monitor connects to Deriv's public Options WebSocket, requests historical ca
 
 ## Backtest
 
-Prepare a CSV with `epoch,open,high,low,close` and optional `volume`, in chronological Unix seconds. Run:
+Ingest unauthenticated public Deriv history (no account token is used) or a local data file:
 
 ```powershell
-python scripts/backtest.py candles.csv --symbol R_100
-python scripts/walk_forward.py candles.csv --train 500 --test 100
+python scripts/ingest_history.py --public-deriv --symbol frxEURUSD --timeframe-seconds 60 --count 500
+python scripts/backtest.py <dataset-id>
+python scripts/walk_forward.py <dataset-id> --train 300 --test 60
 ```
 
-Backtests accept validated CSV or Parquet OHLCV candles, use the next candle close for settlement,
-and apply fixed payout plus simple spread/slippage/commission assumptions. Pass `--data-kind real`,
-`synthetic`, or `unverified`; results and database rows preserve that label. The default is
-`unverified`. They write JSON, trade CSV, and database records. Walk-forward windows write
-corresponding JSON/CSV output. This remains a research approximation for binary contracts; validate
-against contract-specific pricing before drawing conclusions. No historical market dataset is
-included in the repository, and synthetic runs are not market evidence.
+For local data, use `python scripts/ingest_history.py --file candles.csv --symbol frxEURUSD --timeframe-seconds 60`.
+CSV, Parquet, and JSON inputs require `epoch,open,high,low,close` plus optional `volume`, at least
+60 complete candles, ordered timestamps, and contiguous intervals. Local data is always labeled
+`unverified` unless explicitly marked `--synthetic-fixture`; local files cannot claim provider
+provenance. Install `.[parquet]` for Parquet support. Ingested data is stored under ignored
+`data/historical/` with a SHA-256 manifest in SQLite. Backtest and walk-forward commands take that
+manifest's dataset ID and verify the stored checksum before running. Outputs include JSON, trade
+CSV, equity CSV, and database records. Provider history means data returned by Deriv's public API;
+it does not imply an independently audited exchange feed. Results remain simulations and are not
+evidence of live profitability.
+
+Create a daily or all-time observation report with `python scripts/paper_report.py --day 2026-12-08`
+or `python scripts/paper_report.py --final`. The report reads persisted PAPER records, checks the
+in-process API responses against the database, and explicitly marks external dashboard process
+availability as unprobed. Reports are written under ignored `observation_reports/` and saved as
+performance snapshots.
 
 ## Dashboard API
 
-Set a random `DASHBOARD_API_KEY`, then run `python app.py dashboard`. This starts the local API and the PAPER worker together. The API binds to `127.0.0.1`; write controls require `X-API-Key`. `/controls/start`, `/pause`, `/resume`, `/stop`, `/kill`, and `/reset-kill` control entries; data and existing paper position monitoring continue while entries are paused. Do not reverse-proxy it to a public network. `/docs` exposes local API documentation. Read-only endpoints include status, signals, trades, news, risk events, audit, and performance.
+Set a random `DASHBOARD_API_KEY`, then run `python app.py dashboard`. This starts the local API and the PAPER worker together. The API binds to `127.0.0.1`; write controls require `X-API-Key`. `/controls/start`, `/pause`, `/resume`, `/stop`, `/kill`, and `/reset-kill` control entries; data and existing paper position monitoring continue while entries are paused. Do not reverse-proxy it to a public network. `/docs` exposes local API documentation. Read-only endpoints include status, signals, trades, news, risk events, data-quality incidents, audit, and performance.
 
 ## LIVE mode
 
@@ -72,4 +82,8 @@ Security incident handling, token rotation, and history cleanup instructions are
 
 ## Quality commands
 
-`make install`, `make lint`, `make typecheck`, `make test`, `make paper`, `make backtest CSV=...`, `make walkforward CSV=...`, `make dashboard`. `make live` explicitly reports that LIVE is disabled.
+`make install`, `make lint`, `make typecheck`, `make test`, `make paper`,
+`make ingest-history ARGS="--public-deriv --symbol frxEURUSD --timeframe-seconds 60 --count 500"`,
+`make backtest DATASET_ID=...`, `make walkforward DATASET_ID=...`,
+`make paper-report ARGS="--final"`, `make dashboard`. `make live`
+explicitly reports that LIVE is disabled.

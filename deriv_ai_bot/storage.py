@@ -94,6 +94,14 @@ class BacktestTradeRecord(PayloadRecord):
     __tablename__ = "backtest_trades"
 
 
+class DatasetRecord(PayloadRecord):
+    __tablename__ = "datasets"
+
+
+class DataQualityRecord(PayloadRecord):
+    __tablename__ = "data_quality_events"
+
+
 class PerformanceSnapshotRecord(PayloadRecord):
     __tablename__ = "performance_snapshots"
 
@@ -232,7 +240,9 @@ class Store:
             "economic_events": EconomicEventRecord,
             "alerts": AlertRecord,
             "backtest_runs": BacktestRunRecord,
+            "datasets": DatasetRecord,
             "circuit_breaker_events": CircuitBreakerEventRecord,
+            "data_quality_events": DataQualityRecord,
         }
         if entity not in allowed:
             raise ValueError("Unsupported query entity")
@@ -281,6 +291,8 @@ class Store:
             "configuration_versions": ConfigurationVersionRecord,
             "backtest_runs": BacktestRunRecord,
             "backtest_trades": BacktestTradeRecord,
+            "datasets": DatasetRecord,
+            "data_quality_events": DataQualityRecord,
             "performance_snapshots": PerformanceSnapshotRecord,
             "alerts": AlertRecord,
         }
@@ -307,6 +319,12 @@ class Store:
                     payload_json=json.dumps(payload, default=str),
                 )
             )
+
+    def dataset_by_id(self, dataset_id: str) -> dict | None:
+        for row in self.records("datasets", limit=100_000):
+            if row["payload"].get("dataset_id") == dataset_id:
+                return row["payload"]
+        return None
 
     def get_control(self, name: str, default: str = "") -> str:
         with self.sessions() as db:
@@ -471,7 +489,8 @@ class Store:
                     else close < trade.entry_price
                 )
                 costs = trade.stake * cost_fraction
-                profit = trade.stake * payout_fraction - costs if won else -trade.stake - costs
+                gross_profit = trade.stake * payout_fraction if won else -trade.stake
+                profit = gross_profit - costs
                 trade.status, trade.closed_at = "SETTLED", datetime.now(UTC)
                 trade.profit_loss, trade.payout, trade.exit_price = (
                     profit,
@@ -482,7 +501,18 @@ class Store:
                 if intent:
                     intent.status = "SETTLED"
                     intent.result_json = json.dumps(
-                        {"pnl": profit, "won": won, "settlement_close": close}
+                        {
+                            "pnl": profit,
+                            "gross_pnl": gross_profit,
+                            "cost": costs,
+                            "won": won,
+                            "outcome": "WIN" if won else "LOSS",
+                            "entry_price": trade.entry_price,
+                            "exit_price": close,
+                            "payout_fraction": payout_fraction,
+                            "cost_fraction": cost_fraction,
+                            "settlement_close": close,
+                        }
                     )
                     db.add(
                         TradeStateEvent(
@@ -492,7 +522,19 @@ class Store:
                             details_json=intent.result_json,
                         )
                     )
-                completed.append({"intent_id": trade.intent_id, "profit_loss": profit, "won": won})
+                completed.append(
+                    {
+                        "intent_id": trade.intent_id,
+                        "profit_loss": profit,
+                        "gross_profit": gross_profit,
+                        "cost": costs,
+                        "won": won,
+                        "entry_price": trade.entry_price,
+                        "exit_price": close,
+                        "payout_fraction": payout_fraction,
+                        "cost_fraction": cost_fraction,
+                    }
+                )
         return completed
 
     def mark_paper_review(self, symbol: str, reason: str) -> list[str]:
@@ -582,6 +624,8 @@ class Store:
                         "signal_confidence",
                         "market_regime",
                         "news_state",
+                        "risk_check_json",
+                        "indicator_snapshot",
                         "error_message",
                     )
                 }

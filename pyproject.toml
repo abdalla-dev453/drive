@@ -15,6 +15,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=9.0.3,<10", "pytest-asyncio>=0.23,<2", "ruff>=0.4,<1", "mypy>=1.10,<2", "pandas-stubs>=2.2", "types-PyYAML>=6"]
+parquet = ["pyarrow>=15"]
 
 [tool.setuptools.packages.find]
 include = ["deriv_ai_bot*"]
